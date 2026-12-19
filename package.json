@@ -1,7 +1,7 @@
 {
-  "name": "fif-listening-helper",
-  "version": "1.0.0",
-  "description": "FiF 口语训练系统网页版听力自动答题辅助脚本 (Tampermonkey / ScriptCat)",
+  "name": "fif-oral-helper",
+  "version": "2.0.0",
+  "description": "FiF 口语训练系统网页版全自动助手 (听力+口语, Tampermonkey / ScriptCat)",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",

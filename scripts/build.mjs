@@ -1,11 +1,12 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, '..')
-const DIST_FILE = resolve(ROOT, 'dist', 'fif-listening-helper.user.js')
+const DIST_FILE = resolve(ROOT, 'dist', 'fif-oral-helper.user.js')
+const LEGACY_DIST_FILE = resolve(ROOT, 'dist', 'fif-listening-helper.user.js')
 
 const pkg = JSON.parse(await readFile(resolve(ROOT, 'package.json'), 'utf8'))
 
@@ -13,14 +14,16 @@ const MODULE_ORDER = [
   'src/core/fif-parser.js',
   'src/core/batch-state.js',
   'src/core/dom-solver.js',
+  'src/core/mic-inject.js',
+  'src/core/tts-client.js',
   'src/userscript/entry.js',
 ]
 
 const HEADER = `// ==UserScript==
-// @name         FiF 口语网页版听力自动答题助手
+// @name         FiF 口语网页版全自动助手 (听力+口语)
 // @namespace    https://github.com/local/fif-listening-helper
 // @version      ${pkg.version}
-// @description  FiF 口语训练系统(fifedu.com)网页版听力选择题自动识别答案、填涂与批量完成辅助工具
+// @description  FiF 口语训练系统(fifedu.com)网页版一键挂机全刷助手：支持听力选择题自动作答、全题型口语虚拟麦克风注入(官方原音/外部TTS)与高分冲刺重试
 // @author       Local
 // @match        *://*.fifedu.com/*
 // @run-at       document-start
@@ -33,7 +36,11 @@ const HEADER = `// ==UserScript==
 // @connect      moral.fifedu.com
 // @connect      static.fifedu.com
 // @connect      oralenglish.fifedu.com
+// @connect      kyxl-column-res.fifedu.com
 // @connect      fifedu.com
+// @connect      workers.dev
+// @connect      localhost
+// @connect      127.0.0.1
 // ==/UserScript==
 `
 
@@ -82,6 +89,7 @@ ${chunks.join('\n\n')}
 
 await mkdir(dirname(DIST_FILE), { recursive: true })
 await writeFile(DIST_FILE, bundle, 'utf8')
+await unlink(LEGACY_DIST_FILE).catch(() => {})
 
 // Validate syntax of generated userscript
 execFileSync(process.execPath, ['--check', DIST_FILE], { stdio: 'inherit' })

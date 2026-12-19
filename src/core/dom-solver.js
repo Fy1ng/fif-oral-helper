@@ -11,6 +11,10 @@ export const DOM_SELECTORS = {
     '.uni-modal__btn_primary',
   ],
   confirmLabels: ['确定', '确认', '确认提交', '提交', '交卷'],
+  speakingStartLabels: ['开始挑战', '开始答题', '开始录音', '重新挑战'],
+  speakingStopLabels: ['结束录音', '停止录音', '结束答题', '完成录音'],
+  speakingSkipLabels: ['点击跳过'],
+  speakingRetryLabels: ['重新挑战', '再挑战一次', '再试一次', '重新作答'],
 }
 
 function defaultSleep(ms) {
@@ -46,7 +50,7 @@ export function isElementVisible(el) {
 
 export function detectFrameRole(href, doc, isTop = false) {
   const url = String(href || '')
-  if (/listen\/report\.html/i.test(url)) return 'report'
+  if (/listen\/report\.html/i.test(url) || /dubbingScene/i.test(url)) return 'report'
   if (/listen\/index\.html/i.test(url) || (/\/listen\//i.test(url) && !/report/i.test(url))) return 'listen'
   if (/assessment\//i.test(url)) return 'assessment'
   if (isTop && /student-h5/i.test(url)) return 'top'
@@ -55,6 +59,9 @@ export function detectFrameRole(href, doc, isTop = false) {
     if (findQuestionContainers(doc).length > 0) return 'listen'
     const bodyText = normalizeText(doc.body?.innerText || doc.body?.textContent || '')
     if (/题目解析/.test(bodyText) && (/我的答案/.test(bodyText) || /正确答案/.test(bodyText))) {
+      return 'report'
+    }
+    if (/AI\s*评分/i.test(bodyText) && (/挑战成功|挑战失败|重新挑战/.test(bodyText))) {
       return 'report'
     }
     const tabs = [...(doc.querySelectorAll?.('.el-tabs__item, [role="tab"]') || [])]
@@ -148,6 +155,98 @@ export function findChallengeSwitchTarget(doc) {
   return { found: false, alreadyActive: false, element: null, label: '' }
 }
 
+// ---- Speaking UI Controls ----
+
+function findVisibleByExactLabels(doc, selector, labels) {
+  if (!doc?.querySelectorAll) return null
+  const nodes = [...doc.querySelectorAll(selector)]
+  for (const label of labels) {
+    const hit = nodes.find((el) => {
+      if (!isElementVisible(el)) return false
+      if (el.disabled || el.classList?.contains('is-disabled')) return false
+      return normalizeText(el.textContent) === label
+    })
+    if (hit) return { element: hit, label }
+  }
+  return null
+}
+
+export function findSpeakingStartButton(doc) {
+  const exact = findVisibleByExactLabels(
+    doc,
+    'button, a, [role="button"], .startBtn button, .el-button',
+    DOM_SELECTORS.speakingStartLabels,
+  )
+  if (exact) return exact
+  if (!doc?.querySelectorAll) return null
+  const primaryBtns = [...doc.querySelectorAll('.startBtn button, button.el-button--primary')]
+  const fallback = primaryBtns.find((el) => {
+    if (!isElementVisible(el) || el.disabled) return false
+    const t = normalizeText(el.textContent)
+    return /开始挑战|开始答题|开始录音/.test(t)
+  })
+  return fallback ? { element: fallback, label: normalizeText(fallback.textContent) } : null
+}
+
+export function findSpeakingStopButton(doc) {
+  return findVisibleByExactLabels(
+    doc,
+    'button, a, [role="button"], .taste-button, .el-button',
+    DOM_SELECTORS.speakingStopLabels,
+  )
+}
+
+export function findSkipTipsTarget(doc) {
+  if (!doc?.querySelectorAll) return null
+  const nodes = [...doc.querySelectorAll('button, a, span, div, p, [role="button"]')]
+  // Pick the most specific (innermost) visible node matching "点击跳过" so we don't click a container wrapper
+  const hits = []
+  for (const el of nodes) {
+    if (!isElementVisible(el)) continue
+    const t = normalizeText(el.textContent)
+    if (!t || t.length > 24) continue
+    if (DOM_SELECTORS.speakingSkipLabels.some((lbl) => t === lbl || t.includes(lbl))) {
+      hits.push({ element: el, label: t, childCount: (el.querySelectorAll?.('*') || []).length })
+    }
+  }
+  if (!hits.length) return null
+  hits.sort((a, b) => a.childCount - b.childCount || a.label.length - b.label.length)
+  return { element: hits[0].element, label: hits[0].label }
+}
+
+export function findSpeakingRetryButton(doc) {
+  return findVisibleByExactLabels(
+    doc,
+    'button, a, [role="button"], .el-button',
+    DOM_SELECTORS.speakingRetryLabels,
+  )
+}
+
+export function clickSpeakingControl(doc, action) {
+  let target = null
+  if (action === 'start') target = findSpeakingStartButton(doc)
+  else if (action === 'stop') target = findSpeakingStopButton(doc)
+  else if (action === 'skip') target = findSkipTipsTarget(doc)
+  else if (action === 'retry') target = findSpeakingRetryButton(doc)
+  if (!target?.element) return { clicked: false, label: '' }
+  try {
+    target.element.click()
+    return { clicked: true, label: target.label }
+  } catch (err) {
+    return { clicked: false, label: target.label, error: String(err?.message || err) }
+  }
+}
+
+export function inspectSpeakingDom(doc) {
+  return {
+    hasStartBtn: Boolean(findSpeakingStartButton(doc)),
+    hasStopBtn: Boolean(findSpeakingStopButton(doc)),
+    hasSkipBtn: Boolean(findSkipTipsTarget(doc)),
+  }
+}
+
+// ---- Listening DOM Helpers ----
+
 export function findNextGroupButton(doc) {
   if (!doc?.querySelectorAll) return null
   const candidates = [...doc.querySelectorAll('a, button, span, i, div')]
@@ -226,6 +325,7 @@ function sameKeySet(a, b) {
   const setB = new Set(b)
   return a.every((k) => setB.has(k))
 }
+
 function matchContainerByOptions(containers, ans, usedSet) {
   const texts = Array.isArray(ans?.options)
     ? ans.options.map((o) => normalizeText(o.text).toLowerCase()).filter((t) => t.length >= 6)
@@ -311,7 +411,6 @@ export async function fillListeningQuestions({
       const allOptions = findOptionElements(container)
       const hasMultiSelection = keys.length > 1 || Boolean(ans.multi) || allOptions.some(isCheckboxOption)
 
-      // Clear any extra pre-selected options on multi-choice/checkbox questions so final state matches targetKeys exactly
       if (hasMultiSelection) {
         for (const opt of allOptions) {
           const optKey = extractOptionKey(opt)
@@ -339,7 +438,6 @@ export async function fillListeningQuestions({
         matchedKeys.push(key)
       }
 
-      // Yield microtask/short tick for reactive frameworks (Vue/Vant) to flush DOM checked state, then verify
       await Promise.resolve()
       if (minDelayMs > 0) await sleepFn(Math.min(30, minDelayMs))
       const selectedState = getSelectedStateInContainer(container)
@@ -379,7 +477,6 @@ export async function fillListeningQuestions({
     if (!nextBtn) break
     nextBtn.click()
 
-    // Poll up to 3000ms (abortable) for paginated DOM to advance
     let advanced = false
     for (let waitStep = 0; waitStep < 15; waitStep += 1) {
       if (isAbortedFn()) {

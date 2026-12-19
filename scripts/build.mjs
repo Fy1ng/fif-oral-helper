@@ -21,10 +21,17 @@ const MODULE_ORDER = [
 
 const HEADER = `// ==UserScript==
 // @name         FiF 口语网页版全自动助手 (听力+口语)
-// @namespace    https://github.com/local/fif-listening-helper
+// @name:en      FiF Oral Web Auto Helper (Listening + Speaking)
+// @namespace    https://github.com/Fy1ng/fif-oral-helper
 // @version      ${pkg.version}
 // @description  FiF 口语训练系统(fifedu.com)网页版一键挂机全刷助手：支持听力选择题自动作答、全题型口语虚拟麦克风注入(官方原音/外部TTS)与高分冲刺重试
-// @author       Local
+// @description:en One-click web automation userscript for FiF Oral Training System (fifedu.com): listening MCQ auto-solver, browser virtual-microphone speaking injection (official audio / Cloudflare Edge TTS), and high-score auto-retry.
+// @author       Fy1ng
+// @license      GPL-3.0-or-later
+// @homepageURL  https://github.com/Fy1ng/fif-oral-helper
+// @supportURL   https://github.com/Fy1ng/fif-oral-helper/issues
+// @updateURL    https://raw.githubusercontent.com/Fy1ng/fif-oral-helper/main/dist/fif-oral-helper.user.js
+// @downloadURL  https://raw.githubusercontent.com/Fy1ng/fif-oral-helper/main/dist/fif-oral-helper.user.js
 // @match        *://*.fifedu.com/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest

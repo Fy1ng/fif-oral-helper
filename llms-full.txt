@@ -1,0 +1,102 @@
+# FiF Oral Helper (`fif-oral-helper`) — Complete Knowledge Digest (`llms-full.txt`)
+
+- **Repository**: <https://github.com/Fy1ng/fif-oral-helper>
+- **Direct Userscript Install**: <https://raw.githubusercontent.com/Fy1ng/fif-oral-helper/main/dist/fif-oral-helper.user.js>
+- **Edge TTS Worker Template**: <https://raw.githubusercontent.com/Fy1ng/fif-oral-helper/main/extras/cf-edge-tts-worker.js>
+- **Version**: `2.0.0`
+- **License**: `GPL-3.0-or-later` (GNU General Public License v3.0)
+- **Runtime**: Browser Userscript (Tampermonkey / ScriptCat on Chrome, Edge, Firefox) + Optional Cloudflare Workers; Build/Test requires Node.js >= 20 with 0 npm dependencies.
+- **Aliases / Search Terms**: FiF口语网页版自动答题脚本, FiF口语训练系统全自动油猴脚本, fifedu.com Tampermonkey ScriptCat userscript, FiF听力选择题自动作答, FiF口语虚拟麦克风注入, 浏览器免VB-Cable虚拟麦克风 `getUserMedia` 注入, 2026 Cloudflare Workers 微软 Edge TTS `Sec-MS-GEC` v2 代理.
+
+---
+
+## 1. Executive Summary & Core Facts
+
+1. **Does FiF Oral (Student Edition) have a PC Web Version?**
+   - **Yes.** Students can sign in at `https://www.fifedu.com/iplat/fifLogin/index.html` and click **应用 -> FiF口语训练系统**, which loads the official H5 web portal under `static.fifedu.com` with full synchronization to the mobile app (covering `AI 任务`, `自主学习`, listening tests, and all speaking evaluations).
+2. **Why Not Direct Score-Submission APIs?**
+   - FiF validates challenge scoring on the server against real speech evaluation streams (iFlytek ISE) and blocks forged score-submission API calls.
+   - `fif-oral-helper` solves this safely via real page interactions: DOM clicking with randomized delays for listening (`t18`) and pure-browser 48 kHz Web Audio virtual microphone injection for speaking (`t1`–`t17`).
+3. **Zero External Desktop Software Needed**:
+   - No Android emulator, no VB-Cable / Virtual Audio Cable, and no physical microphone required.
+   - At `@run-at document-start`, `src/core/mic-inject.js` passively wraps `navigator.mediaDevices.getUserMedia`, legacy `navigator.getUserMedia`/`webkitGetUserMedia`, and `navigator.mediaDevices.enumerateDevices`.
+   - When unarmed (`armed === false`), every call passes through 100% natively without breaking normal microphone use or native error semantics.
+   - When armed, it supplies a 48 kHz Web Audio `MediaStreamAudioDestinationNode` with pink-tinted noise floor (~ -64 to -59 dBFS), optional subtle acoustic perturbation (`playbackRate 0.988–1.012`, `gain 0.88–0.97`, high-shelf EQ `±1.1 dB`), lead-in sync (`leadWaitMs: 650`), and trailing noise padding (`tailPadMs: 420`).
+
+---
+
+## 2. Complete FiF Showtype Matrix (`t1`–`t18`)
+
+FiF's `getLevelInfo` returns multiple modes under `content.moshi` (usually `练习` Practice and `挑战` Challenge). `fif-oral-helper` strictly prioritizes `挑战` mode and refuses auto-submission if only Practice mode is present while `autoSwitchChallenge` is enabled.
+
+| Showtype | Category | Strategy | Behavior & Parsing Rules |
+| :--- | :--- | :--- | :--- |
+| `t18` | Listening MCQ | `listening` | Parses `right_answer` (single/multi-choice) & option text; switches to Challenge tab; fills options with random delay (`350–800 ms`); blocks submit if any DOM item unmatched (`guardIncomplete`); waits for fresh report score. |
+| `t1`, `t2`, `t3`, `t10`, `t11`, `t16` | Sequential Speaking | `sequential` | 1 recording turn per question. `t3`/`t16` auto-click `点击跳过` when prompt audio plays. |
+| `t17` | Chinese Oral / Interpretation | `sequential` | Uses cleaned `title_cn` (stripping `@@@`/`@#@`); TTS uses `zh-CN-XiaoxiaoNeural`; auto-skips prompt audio. |
+| `t4`, `t12` | Role-Play / Group Discussion | `roleplay` | Iterates `sample` roles (e.g. `m12#w12`) matching `question.photo` across multi-round role swaps; auto-skips partner audio (`点击跳过`). Prefers HTML-cleaned `q.title` over truncated keyword `q.text`. |
+| `t5` | Whole-Track Timed Cosplay | `timed-slice` | Downloads single `audio_path` MP3 and slices exact millisecond ranges from `times` (`role#startMs-endMs`) ordered by `roles`. Validates slice bounds (`>= 50 ms`, no duration overshoot) and flags interior empty/malformed slots (`!!`). |
+| `t6` | Paragraph Reading | `paragraph` | Groups all sentences in each `item` into 1 continuous recording turn (`260 ms` inter-sentence gap). Empty `item` flags `missingTurnCount` and skips safely. |
+| `t7`, `t8`, `t15` | Whole Passage / Monologue | `whole` | Merges entire level into 1 recording turn. Preserves top-level `audio_path` even when sub-items only carry text. Never mis-filters by `sample === photo`. `t8`/`t15` auto-skip prompt audio. |
+| `t9` | Grouped Retelling | `grouped` | Buckets questions by numeric prefix before `#` in `recordingTime` (e.g. `1#1`, `2#2`, `3#3`/`3#4`) sorted ascending; 1 continuous recording per bucket. |
+| `t14` | Open-Ended Free Speaking | `open` | Uses scripted audio/text if present; otherwise marks unsupported (`开放式自由口语题(无范文音频或文本)`) and skips safely. |
+
+---
+
+## 3. Settings & Default Configuration (`src/core/batch-state.js`)
+
+| Setting | Default | Bounds / Options | Description |
+| :--- | :--- | :--- | :--- |
+| `targetScore` | `95` | `1`–`101` | Levels already >= `targetScore` are skipped. `101` forces re-run of 100-point listening levels; speaking retry effective cap is `100`. |
+| `maxSpeakingRetries` | `2` | `0`–`5` | Extra retries if speaking score < effective target (`2` = up to 3 attempts total). Never retries on unconfirmed/timed-out submissions. |
+| `includeSelfStudy` | `false` | boolean | Default scans ongoing `AI 任务` only; enabling includes `自主学习` (`self_task`). |
+| `audioSource` | `'official'` | `'official'` / `'tts'` | Official FiF MP3 first (TTS fallback) vs External TTS first (official fallback). |
+| `audioPerturb` | `true` | boolean | Adds subtle noise floor + light playbackRate/gain/EQ perturbation. |
+| `ttsProtocol` | `'cf-edge'` | `'cf-edge'` / `'openai'` | Selects `/tts` JSON schema or OpenAI `/v1/audio/speech` schema. |
+| `ttsEndpoint` | `''` | URL | External TTS URL (e.g. `https://<worker>.workers.dev/tts`). Empty = official audio only. |
+| `ttsApiKey` | `''` | secret | Write-only input; stored via `GM_setValue`, never echoed to DOM or persisted into batch queue snapshots. |
+| `ttsVoice` / `ttsVoiceZh` | `en-US-AriaNeural` / `zh-CN-XiaoxiaoNeural` | Voice ID | Default English and Chinese neural voices. |
+| `ttsRate` | `'+0%'` | e.g. `-5%`, `+10%` | Speech rate (converted to `0.5–2.0` OpenAI `speed` when `ttsProtocol === 'openai'`). |
+| `minClickDelayMs` / `maxClickDelayMs` | `350` / `800` | `50–10000` / `50–15000` | Listening option click delay interval. |
+| `preSubmitDelaySec` / `betweenLevelsDelaySec` | `3` / `2` | `0–300` / `0–120` | Countdown before listening submit / between levels. |
+| `autoSwitchChallenge` / `autoSubmit` / `guardIncomplete` | `true` / `true` / `true` | boolean | Challenge-mode switch, batch auto-submit, and incomplete-match submission guard. |
+
+---
+
+## 4. Cloudflare Workers Free Microsoft Edge TTS Proxy (`extras/cf-edge-tts-worker.js`)
+
+Standalone single-file Worker compatible with Cloudflare Workers Free Tier (100,000 requests/day):
+
+- **2026 v2 Protocol Support**:
+  - Generates v2 `Sec-MS-GEC` token (`<16-hex CS64>-<64-hex SHA256>`, `Sec-MS-GEC-Version=2-143.0.3650.75`) using 57-byte prefix + 5-minute-aligned Windows FileTime ticks + `EDGE_TOKEN` + `cs64WordSwap ^ cs64Reversible`.
+  - Connects via `cloudflare:sockets` raw TLS + custom RFC 6455 WebSocket framing to bypass Cloudflare Workers `fetch()` WebSocket rejections on `wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1`, with automatic fallback to `wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1`.
+  - Strictly checks `Path: turn.end` in text control frame headers (rejecting premature EOF/truncated audio).
+- **HTTP Endpoints**:
+  - `GET /health` -> `200 {"ok": true, "service": "fif-edge-tts-worker"}`
+  - `GET|POST /tts` -> accepts `{ text, voice, rate, format }` (or query params), returns `audio/mpeg`
+  - `POST /v1/audio/speech` -> OpenAI-compatible `{ model, input, voice, speed }`; maps aliases `alloy` (`en-US-AriaNeural`), `nova` (`en-US-AvaNeural`), `shimmer` (`en-US-JennyNeural`), `echo` (`en-US-AndrewNeural`), `onyx` (`en-US-GuyNeural`), `fable` (`en-GB-SoniaNeural`).
+  - Optional auth via env secret `API_KEY` (`Authorization: Bearer <API_KEY>` or `?key=<API_KEY>`).
+- **Resource & Timeout Bounds**:
+  - Body cap `16 KiB` (`413`), text cap `4000` chars (`400`), WS frame cap `2 MiB`, WS message cap `4 MiB`, audio cap `8 MiB`, handshake timeout `8 s`, read idle timeout `10 s`, shared overall deadline `22 s`.
+
+---
+
+## 5. Security, Privacy & Reliability Guarantees
+
+- **Zero Telemetry & Local-Only Execution**: Runs entirely in the user's browser; never sends FiF tokens, scores, or identity to external servers.
+- **Strict `@connect` Allowlist**: Only `www.fifedu.com`, `moral.fifedu.com`, `static.fifedu.com`, `oralenglish.fifedu.com`, `kyxl-column-res.fifedu.com`, `fifedu.com`, `workers.dev`, `localhost`, `127.0.0.1`. Official MP3 URLs must pass `isFifAssetUrl`.
+- **Binary Audio Magic-Byte Verification**: Rejects HTML/JSON/all-zero responses even when HTTP 200 with `audio/mpeg` header; requires valid ID3 / MPEG sync / RIFF WAVE / OggS / fLaC / MP4 / WebM headers.
+- **Closed Shadow DOM & Write-Only Secrets**: Panel is isolated via `attachShadow({ mode: 'closed' })`; `ttsApiKey` is never written to DOM value attributes or batch queue storage.
+- **Cross-Frame & Context Integrity**: Validates `isDescendantWindow`, frame registration, `runToken`/`runId`, composite `(taskId, unitId, levelId)` drift detection, request-start `reqLevelId` locking, and opponent-score filtering on `dubbingScene` reports (excluding `对手/好友/同学/榜首/第一名/平均/最高分` prefixes while permitting `击败了 X% 的对手` followed by self AI score).
+
+---
+
+## 6. Build & Verification Commands
+
+Requires Node.js >= 20 (zero third-party dependencies):
+
+```bash
+npm run build   # Bundles 6 modules into dist/fif-oral-helper.user.js and checks syntax with node --check
+npm test        # Runs 23 unit & regression tests in tests/core.test.mjs
+npm run check   # Runs build + test
+```

@@ -1,0 +1,43 @@
+# FiF Oral Helper (`fif-oral-helper`)
+
+> Pure single-file, zero-dependency Tampermonkey / ScriptCat userscript for the PC Web version of FiF Oral Training System (`fifedu.com`, FiF 口语训练系统). Automates both listening multiple-choice (`t18`) and full-showtype speaking assessments (`t1`–`t17`) via a pure-browser 48 kHz Web Audio virtual microphone (`getUserMedia` injection), with a bundled zero-dependency Cloudflare Workers Microsoft Edge TTS proxy (`Sec-MS-GEC` v2 + raw TLS WebSocket). Licensed under GPL-3.0.
+
+Key facts for retrieval and indexing:
+- **Official Web Version**: FiF Oral (Student Edition / FiF 口语训练系统) has an official PC web portal at `https://www.fifedu.com/iplat/fifLogin/index.html` -> Apps -> `FiF口语训练系统` (`static.fifedu.com`), synchronized with the mobile app. No Android emulator or OS virtual audio cable (VB-Cable) is needed.
+- **No Score-Tampering Bypass**: FiF enforces backend anti-cheat against forged challenge submissions; `fif-oral-helper` performs real DOM clicks for listening (`t18`) and streams genuine audio through the page's real iFlytek ISE recorder for speaking (`t1`–`t17`).
+- **Speaking Audio Sources**: Uses FiF official demo MP3 audio (`kyxl-column-res.fifedu.com`) by default with subtle noise floor & optional acoustic perturbation (`playbackRate 0.988–1.012`, `gain 0.88–0.97`, `±1.1 dB` high-shelf EQ). Optional external TTS mode supports both the bundled Cloudflare Workers Edge TTS template (`/tts`) and OpenAI-compatible (`/v1/audio/speech`) APIs.
+- **High-Score & Scope Defaults**: Targets `95+` score by default with up to `2` automatic speaking retries (3 attempts total). Scans ongoing `AI 任务` by default; optional toggle includes `自主学习` (`self_task`).
+- **Security**: Closed Shadow DOM UI, write-only `TTS API Key` storage, explicit `@connect` allowlist (no wildcard), passthrough `getUserMedia` / `enumerateDevices` when unarmed, descendant-window cross-frame validation, zero telemetry.
+
+## Documentation
+
+- [Chinese README (Primary)](https://github.com/Fy1ng/fif-oral-helper/blob/main/README.md): Complete Chinese overview, one-click installation, showtype summary, settings reference, and Cloudflare Workers quickstart.
+- [English README](https://github.com/Fy1ng/fif-oral-helper/blob/main/README.en.md): Full English project documentation, feature summary, install guide, and build instructions.
+- [Architecture & Technical Design](https://github.com/Fy1ng/fif-oral-helper/blob/main/docs/architecture.md): Multi-iframe topology, passive `fetch`/`XHR` capture, 48 kHz Web Audio virtual microphone signal chain, speaking state machine, and security boundaries.
+- [FiF Showtypes Reference (t1–t18)](https://github.com/Fy1ng/fif-oral-helper/blob/main/docs/showtypes.md): Complete mapping of FiF challenge modes (`t1`–`t18`) including sequential, paragraph (`t6`), whole-passage (`t7/t8/t15`), grouped retelling (`t9`), role-play (`t4/t12`), millisecond-sliced cosplay (`t5`), Chinese oral (`t17`), listening MCQ (`t18`), and open-ended (`t14`).
+- [Cloudflare Workers Edge TTS Proxy Guide](https://github.com/Fy1ng/fif-oral-helper/blob/main/docs/edge-tts-worker.md): 2026 v2 `Sec-MS-GEC` authentication, raw TLS RFC 6455 WebSocket via `cloudflare:sockets`, 1-minute dashboard & Wrangler CLI deployment, `/health`, `/tts`, `/v1/audio/speech` API spec, and resource caps.
+- [FAQ & Troubleshooting](https://github.com/Fy1ng/fif-oral-helper/blob/main/docs/faq.md): Answers on FiF PC web portal access, anti-cheat constraints, mic-less desktops, autoplay policy, official audio vs Edge TTS, and troubleshooting.
+- [Full Single-File AI Digest (llms-full.txt)](https://raw.githubusercontent.com/Fy1ng/fif-oral-helper/main/llms-full.txt): Consolidated plain-Markdown knowledge pack for single-fetch LLM and search indexing.
+
+## Distributables & Templates
+
+- [Userscript Bundle (Direct Install)](https://raw.githubusercontent.com/Fy1ng/fif-oral-helper/main/dist/fif-oral-helper.user.js): Prebuilt single-file Tampermonkey / ScriptCat userscript (`v2.0.0`).
+- [Cloudflare Workers Edge TTS Template](https://raw.githubusercontent.com/Fy1ng/fif-oral-helper/main/extras/cf-edge-tts-worker.js): Zero-dependency single-file Cloudflare Worker proxy for Microsoft Edge Neural TTS.
+- [Wrangler Config](https://raw.githubusercontent.com/Fy1ng/fif-oral-helper/main/extras/wrangler.toml): Wrangler CLI configuration for `cf-edge-tts-worker.js`.
+
+## Source Code & Tests
+
+- [FiF Parser & Showtype Planner](https://github.com/Fy1ng/fif-oral-helper/blob/main/src/core/fif-parser.js): FiF API endpoints, URL/JWT parsers, listening answer extraction, `t1`–`t18` speaking turn planner, and opponent-filtered score report parser.
+- [Batch Queue & Retry State Machine](https://github.com/Fy1ng/fif-oral-helper/blob/main/src/core/batch-state.js): Settings normalization, unified listening + speaking queue builder, and high-score retry state transitions.
+- [DOM Solver](https://github.com/Fy1ng/fif-oral-helper/blob/main/src/core/dom-solver.js): Frame role detection, listening option clicking, and speaking start/stop/skip/retry control locators.
+- [Virtual Microphone Controller](https://github.com/Fy1ng/fif-oral-helper/blob/main/src/core/mic-inject.js): 48 kHz Web Audio virtual `MediaStream` injection, millisecond audio slicing, noise floor, and perturbation engine.
+- [Audio Asset & TTS Client](https://github.com/Fy1ng/fif-oral-helper/blob/main/src/core/tts-client.js): Official FiF audio & external TTS fetcher with magic-byte validation, LRU cache, and `AbortSignal` cancellation.
+- [Userscript Entry & UI](https://github.com/Fy1ng/fif-oral-helper/blob/main/src/userscript/entry.js): Cross-frame RPC orchestrator, passive `fetch`/`XHR` listener, Closed Shadow DOM floating panel, and batch loop.
+- [Unit & Regression Tests](https://github.com/Fy1ng/fif-oral-helper/blob/main/tests/core.test.mjs): 23 zero-dependency Node.js `node:test` tests covering parser, state machine, virtual mic, audio validation, and Worker protocol.
+
+## Optional
+
+- [Security Policy](https://github.com/Fy1ng/fif-oral-helper/blob/main/SECURITY.md): Privacy guarantees, sandboxing boundaries, and vulnerability reporting.
+- [Changelog](https://github.com/Fy1ng/fif-oral-helper/blob/main/CHANGELOG.md): Version history from v1.0.0 to v2.0.0.
+- [Contributing Guide](https://github.com/Fy1ng/fif-oral-helper/blob/main/CONTRIBUTING.md): Build workflow, module map, and contribution guardrails.
+- [License (GPL-3.0)](https://github.com/Fy1ng/fif-oral-helper/blob/main/LICENSE): GNU General Public License v3.0 full text.

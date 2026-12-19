@@ -1,0 +1,28 @@
+name: 题型适配建议 / Showtype Support
+description: 提交暂未覆盖或解析偏差的 FiF 关卡题型结构（请先脱敏）
+title: "[Showtype]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先参阅 [全题型支持表 (docs/showtypes.md)](https://github.com/Fy1ng/fif-oral-helper/blob/main/docs/showtypes.md)。提交 `getLevelInfo` 响应样例时，请**务必删除**所有 `userId`、学校标识与个人账号信息。
+  - type: input
+    id: showtype
+    attributes:
+      label: 题型编号 (showtype) 与关卡名称
+      placeholder: 例如：t9 / 段落复述
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: FiF 网页端实际录音 / 交互流程
+      placeholder: 描述页面进入「挑战」模式后有几轮录音、是否有提示音「点击跳过」、是否需要切换角色等
+    validations:
+      required: true
+  - type: textarea
+    id: payload
+    attributes:
+      label: 脱敏后的 getLevelInfo 关键 JSON 片段（moshi -> 挑战 -> question -> qcontent）
+      render: json

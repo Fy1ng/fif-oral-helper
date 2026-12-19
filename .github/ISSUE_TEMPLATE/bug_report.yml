@@ -1,0 +1,46 @@
+name: Bug 反馈 / Bug Report
+description: 反馈脚本运行异常、题型识别错误或 Cloudflare Edge TTS Worker 问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请**务必删除**截图、日志或接口样例中的个人姓名、学号、手机号、学校名称、Cookie、JWT Token 与私有 API Key。
+  - type: dropdown
+    id: component
+    attributes:
+      label: 问题归属模块
+      options:
+        - 听力自动答题 (t18)
+        - 口语虚拟麦克风 / 评测提交 (t1-t17)
+        - 一键挂机队列 / 跨关跳转 / 重试
+        - 悬浮面板 UI / 设置保存
+        - Cloudflare Workers Edge TTS 模板
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 浏览器与扩展环境
+      placeholder: 例如：Edge 131 + Tampermonkey 5.3 + 脚本 v2.0.0
+    validations:
+      required: true
+  - type: input
+    id: showtype
+    attributes:
+      label: 涉及题型 / Showtype（如已知）
+      placeholder: 例如：t2 / t5 / t9 / t12 / t18
+  - type: textarea
+    id: description
+    attributes:
+      label: 现象描述与复现步骤
+      placeholder: 清晰描述操作步骤、预期行为和实际发生的现象
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏后的面板日志或控制台报错
+      render: text

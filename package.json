@@ -1,8 +1,37 @@
 {
   "name": "fif-oral-helper",
   "version": "2.0.0",
-  "description": "FiF 口语训练系统网页版全自动助手 (听力+口语, Tampermonkey / ScriptCat)",
+  "description": "FiF 口语训练系统(fifedu.com)网页版全自动油猴脚本 (听力选择题 + 全题型口语虚拟麦克风注入 + Cloudflare Workers 免费 Edge TTS 模板) | FiF Oral Training Web Automation Userscript",
   "type": "module",
+  "license": "GPL-3.0-or-later",
+  "author": "Fy1ng",
+  "homepage": "https://github.com/Fy1ng/fif-oral-helper#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fy1ng/fif-oral-helper.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Fy1ng/fif-oral-helper/issues"
+  },
+  "keywords": [
+    "fif",
+    "fifedu",
+    "fif-oral",
+    "fif-speaking",
+    "fif-listening",
+    "userscript",
+    "tampermonkey",
+    "scriptcat",
+    "web-audio-api",
+    "virtual-microphone",
+    "getusermedia",
+    "edge-tts",
+    "sec-ms-gec",
+    "cloudflare-workers",
+    "cet4",
+    "cet6",
+    "automation"
+  ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
